@@ -13,7 +13,7 @@ make mitutoyo-5x
 make mitutoyo-5x-render
 ```
 
-The model uses the shared `../m_plan_apo.py` and `../studio.py`. The renderer
+The model uses the shared `../m_plan_apo.py` and `../../studio.py`. The renderer
 uses `uv` and CUDA by default; use `VIEWS="--cpu --draft front"` for a quick
 CPU preview. The native assembly, `step/`, `meshes/` and three PNG views in
 `renders/` go to `out/objective/mitutoyo/378-802_m_plan_apo_5x_0.14/`.

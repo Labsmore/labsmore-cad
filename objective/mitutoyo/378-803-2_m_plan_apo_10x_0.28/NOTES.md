@@ -12,7 +12,7 @@ make mitutoyo-10x
 make mitutoyo-10x-render
 ```
 
-The model uses the shared `../m_plan_apo.py` and `../studio.py`. The renderer
+The model uses the shared `../m_plan_apo.py` and `../../studio.py`. The renderer
 uses `uv` and CUDA by default; use `VIEWS="--cpu --draft front"` for a quick
 CPU preview. The native assembly, `step/`, `meshes/` and three PNG views in
 `renders/` go to `out/objective/mitutoyo/378-803-2_m_plan_apo_10x_0.28/`.
