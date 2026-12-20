@@ -1,0 +1,185 @@
+"""Studio renders from the tessellated FreeCAD parts; no source photos as textures."""
+import argparse
+
+import mitsuba as mi
+import numpy as np
+import pyoidn
+import trimesh
+from PIL import Image
+
+from layout import OUT
+
+# Azimuth, elevation, roll, image width in mm, image dimensions.
+VIEWS = {
+    "front": (1, -36, -34, 91, (2304, 2304)),
+    "profile": (0, 12, 0, 74, (1920, 2560)),
+    "mount": (150, 28, 41, 97, (2304, 2304)),
+}
+
+
+def rgb(values):
+    return {"type": "rgb", "value": values}
+
+
+def finish(name):
+    if name == "glass":
+        return {"type": "dielectric", "int_ior": 1.57,
+                "specular_reflectance": rgb([0.46, 0.61, 0.93]),
+                "specular_transmittance": rgb([0.958, 0.98, 0.996])}
+    if name == "coating":
+        return {"type": "roughconductor", "alpha": 0.062, "material": "none",
+                "specular_reflectance": rgb([0.054, 0.045, 0.128])}
+    if name == "satin":
+        # Fine circumferential machining texture. The line component is shared
+        # across the circumference; the grain component varies locally.
+        rng = np.random.default_rng(20)
+        lines = rng.normal(0, 0.012, (2048, 1))
+        grain = rng.normal(0, 0.018, (2048, 512))
+        tint = (1 + lines + grain)[:, :, None] * np.array([0.72, 0.743, 0.764])
+        return {"type": "roughconductor", "distribution": "ggx", "material": "none",
+                "alpha": 0.092, "specular_reflectance": {
+                    "type": "bitmap", "bitmap": mi.Bitmap(tint.astype("f")), "raw": True}}
+    if name == "brass":
+        return {"type": "roughconductor", "material": "none", "alpha": 0.17,
+                "specular_reflectance": rgb([0.89, 0.55, 0.235])}
+    color, alpha, ior = {
+        "green": ([0.005, 0.202, 0.044], 0.17, 1.43),
+        "black": ([0.014, 0.016, 0.02], 0.29, 1.49),
+        "matte": ([0.005, 0.006, 0.009], 0.42, 1.24),
+        "ink": ([0.008, 0.008, 0.011], 0.34, 1.25),
+    }[name]
+    return {"type": "roughplastic", "int_ior": ior, "alpha": alpha,
+            "diffuse_reflectance": rgb(color)}
+
+
+def meshes():
+    groups = {}
+    for path in sorted((OUT / "meshes").glob("*.stl")):
+        material = path.stem.split("-")[0]
+        groups.setdefault(material, []).append(trimesh.load_mesh(path))
+    if not groups:
+        raise SystemExit("Run make mitutoyo-20x first")
+    result = {}
+    for name, parts in groups.items():
+        geo = trimesh.graph.smooth_shade(trimesh.util.concatenate(parts),
+                                         angle=np.radians(24), facet_minarea=None)
+        props = mi.Properties()
+        props["bsdf"] = mi.load_dict(finish(name))
+        mesh = mi.Mesh(name, len(geo.vertices), len(geo.faces), props,
+                       has_vertex_normals=True, has_vertex_texcoords=name == "satin")
+        buf = mi.traverse(mesh)
+        buf["vertex_positions"] = geo.vertices.astype("f").ravel()
+        buf["vertex_normals"] = geo.vertex_normals.astype("f").ravel()
+        buf["faces"] = geo.faces.astype("uint32").ravel()
+        if name == "satin":
+            x, y, z = geo.vertices.T
+            buf["vertex_texcoords"] = np.column_stack(((x+0.6*y)/13, z/55)).astype("f").ravel()
+        buf.update()
+        result[name] = mesh
+    return result
+
+
+def studio(azimuth):
+    """A photographic tent with strip boxes, flags and an overhead diffuser."""
+    longitude = np.arange(1536)[None, :]*360/1536
+    latitude = 90 - np.arange(768)[:, None]*180/768
+    light = np.zeros((768, 1536, 3), dtype="f") + [0.035, 0.042, 0.057]
+
+    def panel(az, el, half_w, half_h, intensity, color=(1, 1, 1), power=6):
+        x = ((longitude-180+azimuth+az+180) % 360 - 180)/half_w
+        y = (latitude-el)/half_h
+        mask = np.exp(-(x**power + y**power))
+        light[:] += intensity * mask[:, :, None] * np.array(color)
+
+    panel(-44, 8, 32, 55, 1.58, (1, 0.98, 0.94), 4)
+    panel(10, 0, 31, 62, 0.46, (0.96, 0.99, 1.0), 2)
+    panel(66, 12, 13, 52, 2.28, (0.91, 0.96, 1))
+    panel(119, 0, 16, 64, 0.65, (0.76, 0.89, 1))
+    panel(-141, 9, 10, 54, 3.2, (0.80, 0.91, 1))
+    panel(0, 80, 195, 12, 1.42)
+    panel(-51, -59, 27, 11, 3.6, (1, 0.93, 0.94))
+    panel(42, -47, 13, 21, 1.86, (0.68, 0.82, 1))
+    return {"type": "envmap", "bitmap": mi.Bitmap(light.astype("f")),
+            "to_world": mi.ScalarTransform4f.rotate([1, 0, 0], 90)}
+
+
+def scene_for(view, objects, w, h):
+    az, el, roll, width, _ = VIEWS[view]
+    a, b, r = np.radians([az, el, roll])
+    direction = np.array([np.sin(a)*np.cos(b), -np.cos(a)*np.cos(b), np.sin(b)])
+    right = np.array([np.cos(a), np.sin(a), 0])
+    up = np.cross(direction, right)*np.cos(r) + right*np.sin(r)
+    focus = np.array([0, 0, -35.4])
+    transform = mi.ScalarTransform4f
+    scene = {"type": "scene", **objects, "tent": studio(az),
+             "integrator": {"type": "aov", "aovs": "albedo:albedo,normal:sh_normal",
+                            "image": {"type": "path", "max_depth": 10, "hide_emitters": True}},
+             "sensor": {"type": "perspective", "fov_axis": "x",
+                        "fov": np.degrees(2*np.arctan(width/640)),
+                        "to_world": transform.look_at(origin=focus+direction*320, target=focus, up=up),
+                        "film": {"type": "hdrfilm", "width": w, "height": h,
+                                 "pixel_format": "rgba", "filter": {"type": "box"}}}}
+    if view == "profile":
+        scene["floor"] = {"type": "rectangle",
+                          "to_world": transform.translate([0, 0, -75.01]) @ transform.scale(5000),
+                          "bsdf": {"type": "roughplastic", "alpha": 0.29,
+                                   "diffuse_reflectance": rgb([0.245, 0.275, 0.32])}}
+        for i, (pos, width, power) in enumerate([
+                ([-72, -92, -20], 42, [2.4, 2.35, 2.3]),
+                ([98, -34, -20], 13, [2.1, 2.35, 2.65])]):
+            scene[f"strip{i}"] = {
+                "type": "rectangle",
+                "to_world": transform.look_at(origin=pos, target=[0, 0, -20], up=[0, 0, 1])
+                            @ transform.scale([width, 55, 1]),
+                "emitter": {"type": "area", "radiance": rgb(power)}}
+    return mi.load_dict(scene)
+
+
+def render(view, objects, draft, samples):
+    import drjit as dr
+    w, h = VIEWS[view][-1]
+    if draft:
+        w, h = w//3, h//3
+    scene = scene_for(view, objects, w, h)
+    params = mi.traverse(scene.sensors()[0])
+    pixels = np.zeros((h, w, 10), dtype="f")
+    tile = 384
+    seed = 0
+    for y in range(0, h, tile):
+        for x in range(0, w, tile):
+            sx, sy = min(w-x, tile), min(h-y, tile)
+            params["film.crop_size"] = [sx, sy]
+            params["film.crop_offset"] = [x, y]
+            params.update()
+            total = 0
+            for i in range(0, samples, 8):
+                count = min(8, samples-i)
+                total = total + mi.render(scene, spp=count, seed=seed)*count
+                dr.eval(total)
+                seed += 1
+            pixels[y:y+sy, x:x+sx] = np.asarray(total/samples)
+        print(f"{view}: {min(h,y+tile)}/{h}", flush=True)
+    # Composite over a seamless sweep without baking the studio panels into it.
+    u, v = np.ogrid[0:1:complex(h), 0:1:complex(w)]
+    glow = np.exp(-((u-0.32)**2 + (v-0.33)**2)*2.8)
+    bg = (0.006+0.093*glow[:, :, None]) * np.array([0.53, 0.70, 1.0])
+    filtered = pyoidn.denoise(pixels[:, :, :3], pixels[:, :, 4:7], pixels[:, :, 7:10],
+                              clean_aux=True, hdr=True)
+    linear = np.maximum(0, filtered) + bg*(1-pixels[:, :, 3:4])
+    display = (1-np.exp(-linear*1.31))**(1/2.2)
+    folder = OUT / ("drafts" if draft else "renders")
+    folder.mkdir(exist_ok=True)
+    Image.fromarray(np.uint8(np.clip(display*255+0.5, 0, 255))).save(folder / (view+".png"))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("views", nargs="*")
+    parser.add_argument("--draft", action="store_true")
+    parser.add_argument("--samples", type=int)
+    parser.add_argument("--cpu", action="store_true")
+    args = parser.parse_args()
+    mi.set_variant("llvm_ad_rgb" if args.cpu else "cuda_ad_rgb")
+    geometry = meshes()
+    for view in args.views or VIEWS:
+        render(view, geometry, args.draft, args.samples or (16 if args.draft else 64))

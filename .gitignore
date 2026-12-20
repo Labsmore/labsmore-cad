@@ -6,6 +6,9 @@
 # Local manufacturer-supplied models
 vendor/
 
+# Local reference photos and capture data
+capture/
+
 # Python
 __pycache__/
 *.py[cod]
