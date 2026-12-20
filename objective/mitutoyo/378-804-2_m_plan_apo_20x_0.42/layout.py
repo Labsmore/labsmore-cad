@@ -6,3 +6,5 @@ PROJECT = Path(__file__).resolve().parent
 ROOT = PROJECT.parents[2]
 NAME = PROJECT.name
 OUT = Path(os.environ.get("PROVER_OUT") or ROOT / "out") / PROJECT.relative_to(ROOT)
+LENGTH = 75.0  # shoulder to specimen end, mm
+MAG = 20

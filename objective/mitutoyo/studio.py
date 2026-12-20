@@ -7,13 +7,14 @@ import pyoidn
 import trimesh
 from PIL import Image
 
-from layout import OUT
+from layout import LENGTH, MAG, OUT
 
 # Azimuth, elevation, roll, image width in mm, image dimensions.
+shorter = 75 - LENGTH
 VIEWS = {
-    "front": (1, -36, -34, 91, (2304, 2304)),
-    "profile": (0, 12, 0, 74, (1920, 2560)),
-    "mount": (150, 28, 41, 97, (2304, 2304)),
+    "front": (1, -36, -34, 91-0.72*shorter, (2304, 2304)),
+    "profile": (0, 8 if shorter else 12, 0, 74-0.82*shorter, (1920, 2560)),
+    "mount": (174 if MAG == 5 else 150, 34 if shorter else 28, 41, 97-0.78*shorter, (2304, 2304)),
 }
 
 
@@ -23,12 +24,14 @@ def rgb(values):
 
 def finish(name):
     if name == "glass":
+        reflection = {5: [0.33, 0.65, 0.76], 10: [0.75, 0.62, 0.92], 20: [0.46, 0.61, 0.93]}
         return {"type": "dielectric", "int_ior": 1.57,
-                "specular_reflectance": rgb([0.46, 0.61, 0.93]),
+                "specular_reflectance": rgb(reflection[MAG]),
                 "specular_transmittance": rgb([0.958, 0.98, 0.996])}
     if name == "coating":
+        tint = {5: [0.014, 0.046, 0.058], 10: [0.083, 0.06, 0.105], 20: [0.054, 0.045, 0.128]}
         return {"type": "roughconductor", "alpha": 0.062, "material": "none",
-                "specular_reflectance": rgb([0.054, 0.045, 0.128])}
+                "specular_reflectance": rgb(tint[MAG])}
     if name == "satin":
         # Fine circumferential machining texture. The line component is shared
         # across the circumference; the grain component varies locally.
@@ -43,6 +46,8 @@ def finish(name):
         return {"type": "roughconductor", "material": "none", "alpha": 0.17,
                 "specular_reflectance": rgb([0.89, 0.55, 0.235])}
     color, alpha, ior = {
+        "red": ([0.62, 0.008, 0.031], 0.22, 1.42),
+        "yellow": ([0.95, 0.57, 0.003], 0.2, 1.43),
         "green": ([0.005, 0.202, 0.044], 0.17, 1.43),
         "black": ([0.014, 0.016, 0.02], 0.29, 1.49),
         "matte": ([0.005, 0.006, 0.009], 0.42, 1.24),
@@ -58,7 +63,7 @@ def meshes():
         material = path.stem.split("-")[0]
         groups.setdefault(material, []).append(trimesh.load_mesh(path))
     if not groups:
-        raise SystemExit("Run make mitutoyo-20x first")
+        raise SystemExit(f"Run make mitutoyo-{MAG}x first")
     result = {}
     for name, parts in groups.items():
         geo = trimesh.graph.smooth_shade(trimesh.util.concatenate(parts),
@@ -99,6 +104,9 @@ def studio(azimuth):
     panel(0, 80, 195, 12, 1.42)
     panel(-51, -59, 27, 11, 3.6, (1, 0.93, 0.94))
     panel(42, -47, 13, 21, 1.86, (0.68, 0.82, 1))
+    if MAG in (5, 10):
+        # The shallow front surfaces reflect a strip from behind the nose.
+        panel(157, -50, 16, 7, 3.5, (0.91, 0.96, 1))
     return {"type": "envmap", "bitmap": mi.Bitmap(light.astype("f")),
             "to_world": mi.ScalarTransform4f.rotate([1, 0, 0], 90)}
 
@@ -109,7 +117,7 @@ def scene_for(view, objects, w, h):
     direction = np.array([np.sin(a)*np.cos(b), -np.cos(a)*np.cos(b), np.sin(b)])
     right = np.array([np.cos(a), np.sin(a), 0])
     up = np.cross(direction, right)*np.cos(r) + right*np.sin(r)
-    focus = np.array([0, 0, -35.4])
+    focus = np.array([0, 0, -35.4+shorter/2])
     transform = mi.ScalarTransform4f
     scene = {"type": "scene", **objects, "tent": studio(az),
              "integrator": {"type": "aov", "aovs": "albedo:albedo,normal:sh_normal",
@@ -120,8 +128,10 @@ def scene_for(view, objects, w, h):
                         "film": {"type": "hdrfilm", "width": w, "height": h,
                                  "pixel_format": "rgba", "filter": {"type": "box"}}}}
     if view == "profile":
+        # At 8° elevation the top rays are almost parallel to the floor.
+        floor_size = 25000 if shorter else 5000
         scene["floor"] = {"type": "rectangle",
-                          "to_world": transform.translate([0, 0, -75.01]) @ transform.scale(5000),
+                          "to_world": transform.translate([0, 0, -LENGTH-0.01]) @ transform.scale(floor_size),
                           "bsdf": {"type": "roughplastic", "alpha": 0.29,
                                    "diffuse_reflectance": rgb([0.245, 0.275, 0.32])}}
         for i, (pos, width, power) in enumerate([
