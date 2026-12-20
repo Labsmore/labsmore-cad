@@ -1,0 +1,11 @@
+# Generated CAD models, exports, renders and validation reports
+/out/
+*.FCBak
+*.FCStd[0-9]*
+
+# Local manufacturer-supplied models
+vendor/
+
+# Python
+__pycache__/
+*.py[cod]
