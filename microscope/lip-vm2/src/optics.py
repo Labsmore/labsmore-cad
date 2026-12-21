@@ -1,7 +1,11 @@
 """LIP-VM2 adapter and optical stack. Z=0 for each objective is its seating shoulder."""
 import Part
-from interfaces import X, Y, Z, V, box, cylinder, rounded, profile, join, cross_drills
-from machine import group, part, SEAT, AL, STEEL, DARK, RUBBER
+from interfaces import X, Y, Z, V, box, cylinder, profile, join, cross_drills
+from machine import group, part, SEAT, AL, STEEL
+from fb0010 import model as scope
+from fiber_led import model as fiber_led
+from objective_cad import COLORS
+import hy800b
 
 PARFOCAL = 95
 SHOULDER = 70 - 6.25 - 43  # assumed upper three rows; splitter beneath body
@@ -38,7 +42,7 @@ def ring(z, height, ro, ri, x=0):
 
 
 def lens_shapes(wd, front):
-    """External clearance envelope; no optical prescription or helical threads."""
+    """Clearance envelope; represent the hidden male thread by its root diameter."""
     tip = wd - PARFOCAL
     nose = front/2
     body = join([cylinder(0, 0, tip, nose, 2),
@@ -46,7 +50,7 @@ def lens_shapes(wd, front):
                  cylinder(0, 0, tip+8, 17, -tip-8)])
     body = body.cut(cylinder(0, 0, tip-1, 9, 3))
     body = body.cut(ring(-10, 2, 18, 16))
-    return [body, ring(-10, 2, 17, 16), ring(0, 5, 13, 10.5),
+    return [body, ring(-10, 2, 17, 16), ring(0, 5, 12.62, 10.5),
             cylinder(0, 0, tip+1.4, 9, 0.6)]
 
 
@@ -64,46 +68,30 @@ def barrel_print(mag, na):
     return Part.makeCompound(letters).common(ring(-40, 24, 17.04, 17))
 
 
+def illuminator(parent):
+    lamp = group(parent, "Illuminator", "Fiber LED illuminator", visible="Controls.ShowLED")
+    source = group(lamp, "FiberLED", "Fiber LED • removable source",
+                   (scope.body.INLET_X, 0, scope.body.INLET_Z))
+    for name, finish, shape in fiber_led.parts():
+        part(source, "LED"+name, name, shape, COLORS[finish],
+             "Photo-based fiber illuminator • dimensions estimated; cable omitted")
+
+
 def microscope(parent):
     g = group(parent, "Microscope", "FB0010  /  coaxial microscope",
               (0, -SEAT, SHOULDER), "Controls.Tool == 0")
     # Keep the shoulder-to-chassis relationship editable. Moving down
     # one hole pitch lowers the whole optical train.
     g.setExpression("Placement.Base.z", f"{SHOULDER} mm - Controls.MountRow * 27 mm")
-    basis = "FB0010 estimate • local VMU dimensions used as proxies; verify"
-    body = rounded(-23.25, -23.25, 43, 46.5, 46.5, 66.5, 4)
-    holes = [cylinder(x, 14, z, 2, 11, Y) for x in (-13.5, 13.5)
-             for z in (49.25, 76.25, 103.25)]
-    part(g, "FB0010", "FB0010 • tube lens chassis", body.cut(tuple(holes)), DARK, basis)
-    splitter = cylinder(0, 0, 0, 21.5, 43).cut(cylinder(0, 0, -1, 13, 7))
-    port = cylinder(15, 0, 23, 10, 20, X)
-    part(g, "BeamSplitter", "Coaxial splitter • M26 seat", splitter.fuse(port), RUBBER, basis)
-    part(g, "Tube", "1× tube • f = 200 mm", [
-        cylinder(0, 0, 109.5, 17.5, 23.25),
-        cylinder(0, 0, 132.75, 15.8, 25)], DARK, basis)
-    part(g, "LockRings", "Camera adjustment collars",
-         [ring(z, h, r, 15.8) for z, h, r in [(133, 11, 18.7), (146, 2, 17), (151, 6, 18)]],
-         RUBBER, basis)
-    part(g, "CMount", "C-mount • 1″–32", ring(157.75, 4, 12.7, 10), STEEL, basis)
-    cam = group(g, "Camera", "HAYEAR HY-800B  /  envelope", (0, 0, 157.75))
-    camera_basis = "C mount; housing estimated from photo"
-    foot = rounded(-26, -26, 0, 52, 52, 8, 4).cut(cylinder(0, 0, -1, 12.7, 10))
-    part(cam, "CameraBase", "HY-800B • mount", foot, "353945", camera_basis)
-    housing = rounded(-26, -26, 8, 52, 52, 23, 4)
-    housing = housing.cut(ring(30.5, 1, 23, 22.3)).cut(cylinder(0, 0, 7, 10, 11.526))
-    part(cam, "HY800B", "HY-800B • housing", housing, DARK, camera_basis)
-    part(cam, "Sensor", "Active area • 3840 × 2160", box(-3.84, -2.16, 17.526, 7.68, 4.32, 1),
-         "325265", "Nominal C-mount flange distance; 2 µm pixels per lip-vm2 config")
-    part(cam, "USB", "USB • connector allowance", box(-6, 26, 13, 12, 4, 6), STEEL, camera_basis)
-    lamp = group(g, "Illuminator", "LED  /  unidentified", visible="Controls.ShowLED")
-    elbow = profile([(35, -15, 8), (47, -15, 8), (72, -15, 33),
-                     (72, -15, 38), (35, -15, 38)], Y*30)
-    part(lamp, "Fold", "Right-angle light inlet", elbow, DARK)
-    part(lamp, "Ferrule", "LED • ferrule", ring(38, 12, 12, 4, 55), AL)
-    part(lamp, "Lamp", "LED • source envelope", join([
-        cylinder(55, 0, 38, 4, 12), cylinder(55, 0, 50, 11, 59)]), RUBBER)
-    part(lamp, "Cooling", "Heat sink fins", [ring(83+3*i, 1.6, 13, 11, 55)
-         for i in range(9)], DARK)
+    head = group(g, "ScopeBody", "FB0010 • microscope and light inlet")
+    for name, finish, shape in scope.parts():
+        part(head, name, "FB0010 • "+name, shape, COLORS[finish],
+             "Photo-based exterior • estimated dimensions, no internal optics")
+    cam = group(g, "Camera", "HAYEAR HY-800B", (0, 0, scope.body.CAMERA_Z))
+    for name, finish, shape in hy800b.parts():
+        part(cam, name, "HY-800B • "+name, shape, COLORS[finish],
+             "Photo-based exterior • C-mount; side threads estimated")
+    illuminator(g)
     for j, (mag, code, na, wd, front, color) in enumerate(LENSES):
         lens = group(g, f"Lens{mag}", f"Mitutoyo M Plan Apo {mag}×  /  WD {wd} mm",
                      visible=f"Controls.Objective == {j}")

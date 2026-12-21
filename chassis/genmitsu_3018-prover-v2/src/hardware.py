@@ -83,8 +83,9 @@ def chassis(doc, home):
     part(doc.SlideZ, "EarBolts", "Recessed tool retainers ×4",
          [bolt((side*35, -5, z), side*X, 2.8, 2.8, 2.5, 22, 1.5)
           for side in (-1, 1) for z in (5.5, 30.5)], DARK, FASTENERS)
+    # Represent the shanks at the core, inside the photographed body's M4 taps.
     part(doc.Microscope, "ScopeScrews", "r5 • six mounting screws",
-         [bolt((x, SEAT-20, z), Y, 4.8, 4, 3, 11, 1.9) for x in (-13.5, 13.5)
+         [bolt((x, SEAT-20, z), Y, 4.8, 4, 3, 11, 1.55) for x in (-13.5, 13.5)
           for z in (49.25, 76.25, 103.25)], STEEL, FASTENERS)
     part(doc.BK60A, "BridgeScrews", "Bridge • low head fasteners ×4",
          [bolt((x, y, 2), Z, 5, 3.8, 4, 2, 2.9) for x in (-32.5, 32.5)

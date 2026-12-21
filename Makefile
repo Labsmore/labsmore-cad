@@ -30,12 +30,16 @@ mitutoyo-10x := objective/mitutoyo/378-803-2_m_plan_apo_10x_0.28
 mitutoyo-20x := objective/mitutoyo/378-804-2_m_plan_apo_20x_0.42
 lapsun-20x := objective/lapsun/l_plan_20x_0.40
 rms-m26 := accessory/adapter/specialtymart_154248219589_rms_to_m26_flanged
+fiber-led := accessory/illuminator/fiber_led
+hy-800b := camera/hayear/hy-800b
+fb0010 := microscope/fb0010
 MITUTOYO := mitutoyo-5x mitutoyo-10x mitutoyo-20x
-OPTICS := $(MITUTOYO) lapsun-20x rms-m26
+OPTICS := $(MITUTOYO) lapsun-20x rms-m26 fiber-led hy-800b fb0010
 .PHONY: $(OPTICS) $(addsuffix -render,$(OPTICS))
 
 $(MITUTOYO): CAD := import m_plan_apo, model; m_plan_apo.run(model.parts)
-lapsun-20x rms-m26: CAD := import model; model.run()
+lapsun-20x rms-m26 fiber-led fb0010: CAD := import model; model.run()
+hy-800b: CAD := import hy800b; hy800b.run()
 $(OPTICS):
 	mkdir -p "$(OUT)"
 	cd $($@) && xvfb-run -a flatpak run --command=python \

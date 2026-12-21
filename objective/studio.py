@@ -58,7 +58,13 @@ def finish(name, layout):
     if name == "brass":
         return {"type": "roughconductor", "material": "none", "alpha": 0.17,
                 "specular_reflectance": rgb([0.89, 0.55, 0.235])}
-    color, alpha, ior = {
+    plastics = {
+        "anodized": ([0.021, 0.025, 0.032], 0.235, 1.62),
+        "graphite": ([0.044, 0.049, 0.055], 0.32, 1.55),
+        "oxide": ([0.007, 0.008, 0.010], 0.19, 1.52),
+        "blue": ([0.003, 0.122, 0.49], 0.20, 1.46),
+        "white": ([0.79, 0.84, 0.9], 0.34, 1.36),
+        "diffuser": ([0.56, 0.66, 0.68], 0.33, 1.49),
         "red": ([0.62, 0.008, 0.031], 0.22, 1.42),
         "yellow": ([0.95, 0.57, 0.003], 0.2, 1.43),
         "green": ([0.005, 0.202, 0.044], 0.17, 1.43),
@@ -66,7 +72,9 @@ def finish(name, layout):
         "black": ([0.014, 0.016, 0.02], 0.29, 1.49),
         "matte": ([0.005, 0.006, 0.009], 0.42, 1.24),
         "ink": ([0.008, 0.008, 0.011], 0.34, 1.25),
-    }[name]
+    }
+    plastics.update(getattr(layout, "SURFACES", {}))
+    color, alpha, ior = plastics[name]
     return {"type": "roughplastic", "int_ior": ior, "alpha": alpha,
             "diffuse_reflectance": rgb(color)}
 
@@ -139,7 +147,8 @@ def scene_for(view, objects, w, h, layout):
     right = np.array([np.cos(a), np.sin(a), 0])
     up = np.cross(direction, right)*np.cos(r) + right*np.sin(r)
     shorter = 75 - layout.LENGTH
-    focus = np.array([0, 0, -35.4+shorter/2])
+    default_focus = (0, 0, getattr(layout, "FOCUS_Z", -35.4+shorter/2))
+    focus = np.array(getattr(layout, "FOCUS", {}).get(view, default_focus))
     distance = getattr(layout, "CAMERA_DISTANCE", 320)
     transform = mi.ScalarTransform4f
     scene = {"type": "scene", **objects, "tent": studio(az, layout),

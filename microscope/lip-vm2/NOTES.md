@@ -97,15 +97,22 @@ model coordinates or travel limits to hardware. Verify clearances physically.
   with X, not with the tool slide. The plunger gaps in `checks/validation.txt`
   are to the software endpoints, **not** measured trip positions. All
   controls are mechanical representations, not electrical or safety models.
-- [FB0010](https://senyuanshop.com/products/fb0010-1x-tube-lens), HY-800B
-  and unidentified LED are **envelopes**, not vendor CAD. The mounting
-  pattern follows r5. The nearby `mitutoyo/vmu` chassis and splitter
-  supplied provisional dimensions only; the FB0010 is not assumed to
-  be the Mitutoyo product. Assumed camera 52 × 52 × 31. The sensor's
-  7.68 × 4.32 active area follows the pyuscope 3840 × 2160, 2 µm settings;
-  its front is at the nominal [C-mount](https://www.edmundoptics.com/knowledge-center/application-notes/imaging/lens-mounts/)
-  flange distance of 17.526. The LED uses an Ø8 plug based on the
-  [FB0010 listing](https://www.yiqi.com/product/detail_870542.html).
+- The [FB0010 microscope](../fb0010/NOTES.md) shares its photo-based
+  exterior with the standalone model. The six rear taps follow the r5
+  mounting pattern. The M26 socket and C-mount are threaded; the simplified
+  assembly objectives use the male thread's root diameter. The right-angle
+  inlet stays on the microscope when `ShowLED` hides the removable source.
+  There are no protective caps, lenses or mirrors in the FB0010 body.
+- [Fiber LED source](../../accessory/illuminator/fiber_led/NOTES.md) uses
+  the standalone geometry without its cable. The earlier Ø8 plug estimate
+  from the [FB0010 listing](https://www.yiqi.com/product/detail_870542.html)
+  is smaller than the photographed stem. The model assumes a matching
+  receiver; measure both parts before relying on the fit.
+- [HAYEAR HY-800B](../../camera/hayear/hy-800b/NOTES.md) uses the same
+  photo-based exterior as the standalone camera. The 1″–32 socket seats
+  on the tube at Z = 157.75 relative to the objective shoulder. The check
+  tests the two helical threads for interference in this pose. No sensor,
+  protective cap, film or cable is included.
 - [Mitutoyo M Plan Apo](https://www.mitutoyo.co.jp/products/sensors-and-devices-incorporated-units/built-in-optical-instruments/tube-and-objective-lenses-and-eyepiece/visible-light/378-800-12/):
   378-802-12, 378-803-3, 378-804-3. The Ø34 barrel, 95 parfocal distance,
   working distances and shoulder lengths follow the [catalogue](https://mitutoyo.eu/application/files/4117/6068/8997/PRE_14575_-_Microscope_Units_and_Objectives_WEB.pdf).
@@ -119,8 +126,8 @@ model coordinates or travel limits to hardware. Verify clearances physically.
 2. Check the rear mounting face to optical axis (model 23.25), shoulder to
    lowest used hole centre (49.25) and to camera flange (157.75).
 3. Confirm bed W/D/thickness, extra holes, rod diameters/spacing, gantry
-   setback and end-plate thickness. Identify the LED or measure its diameter,
-   length and offset; measure the camera including cable clearance.
+   setback and end-plate thickness. Verify illuminator stem diameter, socket
+   depth and offset; measure the camera including cable clearance.
 
 ## Files and reproducibility
 

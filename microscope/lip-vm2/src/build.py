@@ -10,6 +10,10 @@ import traceback
 from layout import REPO, OUTPUT, SCOPE, CHASSIS, HOLDER, NAME, DOC, CHECK
 
 sys.path[:0] = [str(REPO / component / "src") for component in (CHASSIS, HOLDER)]
+sys.path.extend([str(REPO / "accessory/illuminator"), str(REPO / "objective"),
+                 str(REPO / "microscope")])
+sys.path.append(str(REPO / "camera/hayear/hy-800b"))
+import hy800b
 from interfaces import V, Z, clamp, table
 from hardware import install
 from machine import frame, carriage, bed
@@ -125,6 +129,12 @@ def check(doc):
     assert all(doc.getObject("Limit"+side) for side in
                ("XLeft", "XRight", "YFront", "YRear", "ZTop", "ZBottom"))
     assert "StopButton" in shapes
+    light = [o.Name for o in doc.FiberLED.Group]
+    assert light and set(light) <= shapes.keys()
+    receiver = shapes["InletBarrel"]
+    for name in light:
+        assert shapes[name].common(receiver).Volume < 1e-6, name
+    assert min(shapes[name].distToShape(receiver)[0] for name in light) < 1e-5
     features = [o for o in doc.Objects if o.TypeId == "Part::Feature"]
     for o in features:
         assert o.Shape.Solids and o.Shape.isValid() and o.Shape.Volume > 0, o.Name
@@ -134,7 +144,12 @@ def check(doc):
     assert all(abs(s.BoundBox.ZLength - 10) < 1e-5 for s in shafts)
     assert abs(abs(shafts[0].BoundBox.Center.z - shafts[1].BoundBox.Center.z) - 69) < 1e-5
     assert abs(shapes["PhotoBed"].BoundBox.ZLength - 6) < 1e-5
-    assert abs(shapes["Sensor"].BoundBox.ZMin - shapes["CameraBase"].BoundBox.ZMin - 17.526) < 1e-5
+    flange = shapes["CameraFlange"].optimalBoundingBox().ZMax
+    assert abs(shapes["CameraBase"].optimalBoundingBox().ZMin - flange) < 1e-5
+    assert abs(shapes["HY800B"].BoundBox.ZMax - flange - hy800b.BACK) < 1e-5
+    assert "USB" in shapes and "Sensor" not in shapes
+    assert shapes["CMount"].common(shapes["CameraBase"]).Volume < 1e-5
+    summary.append("HY-800B: seated on tube, C-mount helices clear; USB present, no sensor")
     for idx, (mag, _, _, wd, _, _) in enumerate(LENSES):
         c.Objective = idx
         ps = state(doc)
@@ -168,7 +183,9 @@ def check(doc):
     summary.append("V2 XZ module with clamp: 76 × 146.2 × 201; Ø10 X rods on 69 centres")
     c.Tool = c.TableSize = c.StageVariant = 0
     c.ShowLED = c.ShowStage = False
-    assert not {"Lamp", "HolderR1", "Platform"} & state(doc).keys()
+    unlit = state(doc)
+    assert not {*light, "HolderR1", "Platform"} & unlit.keys()
+    assert {"InletBarrel", "IlluminationBlock"} <= unlit.keys()
     c.ShowLED = c.ShowStage = True
     c.TipAngle, c.TiltAngle = 1, -1
     tilted = state(doc)
@@ -199,7 +216,8 @@ def check(doc):
                  ("HolderR1", "Platform"), ("Riser", "Basem6"), ("Springs", "Riser"),
                  ("PhotoBed", "Riser"), ("Receiver", "ZGuides"), ("BearingX", "XGuides"),
                  ("StopBarrel", "Uprights"), ("Receiver", "EarBolts"), ("LipVM2", "EarBolts"),
-                 ("ScopeScrews", "LipVM2"), ("HolderScrews", "HolderR1")]:
+                 ("ScopeScrews", "LipVM2"), ("ScopeScrews", "FB0010"),
+                 ("HolderScrews", "HolderR1")]:
         volume = shapes[a].common(shapes[b]).Volume
         summary.append(f"{a} / {b} overlap: {volume:.6f} mm³")
         assert volume < 1e-5, summary[-1]
@@ -212,9 +230,7 @@ def accessories(doc):
     items = {
         SCOPE_STEP / "EST_HY-800B.step": [s for _, s in walk(doc.Camera)],
         SCOPE_STEP / "EST_LED.step": [s for _, s in walk(doc.Illuminator)],
-        SCOPE_STEP / "EST_FB0010.step": [
-            o.Shape for o in doc.Microscope.Group
-            if o.TypeId == "Part::Feature" and o.Name != "ScopeScrews"],
+        SCOPE_STEP / "EST_FB0010.step": [s for _, s in walk(doc.ScopeBody)],
         SCOPE_STEP / "EST_optical_stack_5x.step": [s for _, s in walk(doc.Microscope)],
         HOLDER_STEP / "BK60A-M6_holder_bridge.step": [s for _, s in walk(doc.BK60A)],
         CHASSIS_STEP / "EST_E_stop.step": [s for _, s in walk(doc.EmergencyStop)],
