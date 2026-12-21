@@ -35,7 +35,7 @@ over the centred, level, empty holder. No automatic collision stops. The
 midpoint Z pose is deliberately set to nominal focus, not a measurement:
 V2 bed top 51 + proposed bridge 6 + stage 20.2 + holder 3 = 80.2 above frame
 bottom. Objective shoulder at 175.2 (95 above holder). Working distances
-are 36.5, 34 and 20 for 5×, 10× and 20×. Subtract sample thickness from the gap.
+are estimated at 34, 33.5 and 20 mm for 5×, 10× and 20×. Subtract sample thickness from the gap.
 At Z = −48.5, upper rows, **20× overlaps the holder by 3.75 mm** in this
 layout. The lower row can also collide even at midpoint. Do not transfer
 model coordinates or travel limits to hardware. Verify clearances physically.
@@ -83,14 +83,27 @@ model coordinates or travel limits to hardware. Verify clearances physically.
   290, and a [review](https://www.sainsmart.com/blogs/news/review-of-genmitsu-3018-prover-v2-cnc-router-part-2)
   measured about 285. The model uses pyuscope's narrower 265 span.
   Overall chassis size is provisional; do not use it to design an enclosure.
-  Frame sections, bearing details, fork, drives and Y/Z guide placements
-  are estimates. T8 screws use plain envelopes (2 pitch, 4 lead).
-  Nominal inside cheek span 362; Y screw centre 20 above frame bottom.
-  Controller, cables, side shields, tape and the illumination PCB are omitted.
-- [Chassis hardware](../../chassis/genmitsu_3018-prover-v2/src/hardware.py) adds manual dials to the three motors, keeps the front Y
-  adjuster from the photo, and adds frame, guide, motor, tool and fixture
-  fasteners. Socket heads and exposed grips are modeled, not thread engagement.
-  The red mushroom switch passes through the right cheek below the X motor.
+  Nominal inside cheek span is 362 mm. The Y screw centre is 20 mm above
+  the frame bottom. Only the rear plate has visible Y guide bolts.
+  The front plate has four corner screws and no external guide hardware.
+  Each Ø12 rod enters an assumed 3 mm blind recess on the inside of the
+  6 mm plate. The internal retention method and depth are unconfirmed.
+  Frame profiles, bearing details, fork and Y/Z guide
+  placements are estimates. The T8 lead screws have revolved grooves on
+  2 mm centres to show pitch. They do not model a helical thread or lead.
+- The six close-ups of the LIP-VM1 inform the shared 3018 chassis only.
+  They show the sloped upright feet, two pairs of upper anchors per side,
+  grooved end plates, recessed end bell screws, white Z spacers, blue
+  coupling, ribbed carriage and bearing seals. The VM2 r5 tool, plate
+  references and optical datums are unchanged by these chassis estimates.
+  The rear controller has a translucent shell, sockets, fins and rocker.
+  Its outline and port locations are approximate. Chassis labels, wiring,
+  shields and tape are omitted.
+- [Chassis hardware](../../chassis/genmitsu_3018-prover-v2/src/hardware.py)
+  places knurled handwheels on the X and Z motors and the front Y shaft.
+  The rear Y motor has a recessed shaft end. Socket heads and exposed
+  grips are modeled without hidden thread engagement. The red mushroom
+  switch passes through the right cheek below the X motor.
   The V2 manual (steps 3, 5 and 6) shows front and rear Y boards, two
   X boards with 7 mm spacers on the motor side, and the E-stop gasket
   and nut. The upgrade guide shows upper and lower Z limits; both move
@@ -99,25 +112,32 @@ model coordinates or travel limits to hardware. Verify clearances physically.
   controls are mechanical representations, not electrical or safety models.
 - The [FB0010 microscope](../fb0010/NOTES.md) shares its photo-based
   exterior with the standalone model. The six rear taps follow the r5
-  mounting pattern. The M26 socket and C-mount are threaded; the simplified
-  assembly objectives use the male thread's root diameter. The right-angle
+  mounting pattern. The M26 socket, objective mounts and C-mount have helical threads.
+  The build checks each installed objective for thread interference. The right-angle
   inlet stays on the microscope when `ShowLED` hides the removable source.
   There are no protective caps, lenses or mirrors in the FB0010 body.
 - [Fiber LED source](../../accessory/illuminator/fiber_led/NOTES.md) uses
   the standalone geometry without its cable. The earlier Ø8 plug estimate
   from the [FB0010 listing](https://www.yiqi.com/product/detail_870542.html)
   is smaller than the photographed stem. The model assumes a matching
-  receiver; measure both parts before relying on the fit.
+  stepped receiver. The illuminator’s wide face rests flush on the receiver
+  at Z = 89 relative to the objective shoulder. The build checks face contact
+  and interference. The recess is estimated from the installed close-up and
+  separate parts. Verify the socket dimensions before relying on the fit.
 - [HAYEAR HY-800B](../../camera/hayear/hy-800b/NOTES.md) uses the same
-  photo-based exterior as the standalone camera. The 1″–32 socket seats
+  photo-based exterior as the standalone camera. The installed body turns
+  180° about the optical axis so USB faces the rear (+Y). The circular
+  threaded spigot turns with it to keep thread phase. The 1″–32 socket seats
   on the tube at Z = 157.75 relative to the objective shoulder. The check
   tests the two helical threads for interference in this pose. No sensor,
   protective cap, film or cable is included.
-- [Mitutoyo M Plan Apo](https://www.mitutoyo.co.jp/products/sensors-and-devices-incorporated-units/built-in-optical-instruments/tube-and-objective-lenses-and-eyepiece/visible-light/378-800-12/):
-  378-802-12, 378-803-3, 378-804-3. The Ø34 barrel, 95 parfocal distance,
-  working distances and shoulder lengths follow the [catalogue](https://mitutoyo.eu/application/files/4117/6068/8997/PRE_14575_-_Microscope_Units_and_Objectives_WEB.pdf).
-  Front contours, glass, colour bands and the conformal ID print are simplified.
-  No optical prescription. The print uses DejaVu Sans at build time only.
+- The three Mitutoyo M Plan Apo choices embed the solids from the standalone
+  [5×](../../objective/mitutoyo/378-802_m_plan_apo_5x_0.14/NOTES.md),
+  [10×](../../objective/mitutoyo/378-803-2_m_plan_apo_10x_0.28/NOTES.md) and
+  [20×](../../objective/mitutoyo/378-804-2_m_plan_apo_20x_0.42/NOTES.md)
+  models at their seating shoulders. The red 5× is selected on opening.
+  The modeled lengths are 61, 61.5 and 75 mm. Working distances assume
+  a 95 mm parfocal distance. Glass and barrel details are for visualization.
 
 ## Next measurements, in priority order
 
@@ -138,13 +158,19 @@ time. On a fresh checkout, extract the OEABT archives linked above into
 `bk60a-22_asm.stp`. Keep these files local; Git ignores `vendor/` directories.
 
 Run from the repository root. `make` builds the assembly, reopens it, checks
-the configurations and writes STEP and STL exports. The optional render and
+the configurations and writes STEP and STL exports. Make builds any missing
+or stale Mitutoyo objectives first. FreeCAD copies their shapes into the
+assembly, so it opens independently of the original component files. The optional render and
 source-check targets use `uv` and read the existing build.
 
 ```sh
 make
 make render
-make render-hq VIEWS="assembly head objective controls spindle"
+make render-hq VIEWS="--size 2048 --samples 12 assembly"
+make render-hq VIEWS="--size 1280 --samples 12 objective"
+make render-hq VIEWS="--size 1536 --samples 8 front"
+make render-hq VIEWS="--size 1536 --samples 12 rear controller"
+make render-hq VIEWS="--size 1024 --samples 8 controls spindle"
 make check-sources SOURCE_ROOT="$HOME/Dropbox/McCAD/solidworks/microscope"
 ```
 
@@ -152,12 +178,21 @@ make check-sources SOURCE_ROOT="$HOME/Dropbox/McCAD/solidworks/microscope"
 or pass `VIEWS="--gpu assembly"` on a CUDA-capable machine. Only `check-sources`
 requires the original SolidWorks directory.
 
+The HQ path uses the studio lighting and optical finishes shared with the
+standalone components. It meshes visible solids from the saved FCStd file.
+Use a multiple of 256 pixels for the image width and a multiple of 4 for
+the sample count. The examples above use bounded batches and denoise the
+result. Without overrides, the HQ target uses 2048 pixels and 256 samples.
+The `front` view looks along the Y axis from 8° above horizontal.
+The `rear` view shows the whole machine. The `controller` view frames the
+motor controller in landscape format (3:2). Use `carriage` for the Z drive.
+
 All products go under the ignored `out/` directory. Set `PROVER_OUT` to use
 a different root for all targets. Rebuilding can replace generated files;
 save manual edits outside the output tree.
 
 - `out/microscope/lip-vm2/`: native assembly, `checks/`, 5× and 10× assemblies,
-  r5 adapter, objectives, optical envelopes and microscope renders.
+  r5 adapter, objectives, optical stacks and microscope renders.
 - `out/chassis/genmitsu_3018-prover-v2/`: bare 52 mm configuration, clamp,
   plate, limit switch, E-stop, spindle and controls renders.
 - `out/accessory/sample-holder/`: holder, concept bridge and stage stack.

@@ -53,4 +53,8 @@ def table(width=350, depth=250, thickness=10, photo=False):
     holes = [cylinder(width/2 + x, depth/2 + y, -1, 2.5, thickness + 2)
              for x in (-137.5, -92.5, -32.5, 32.5, 92.5, 137.5)
              for y in (-80, -40, 0, 40, 80)]
-    return shape.cut(tuple(holes))
+    shape = shape.cut(tuple(holes))
+    if photo:
+        rim = [e for e in shape.Edges if e.BoundBox.ZMin > thickness-.01]
+        shape = shape.makeChamfer(.35, rim)
+    return shape

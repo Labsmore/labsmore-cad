@@ -14,7 +14,9 @@ BODY_WIDTH = 46.5
 CAMERA_Z = 157.75
 INLET_X = 55.0
 INLET_Z = 89.0
-INLET_D = 11.1  # Assumed receiver for the photographed Ø11 fiber LED stem.
+INLET_D = 11.1  # Estimated clearance for the Ø11 stem.
+COUNTERBORE_D = 14.1  # Houses the LED collar below the broad mating face.
+INLET_R = 15.0  # Both black barrels appear flush in the assembled close-up.
 
 V = App.Vector
 X, Y, Z = V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)
@@ -164,19 +166,21 @@ def _inlet():
                  (13.9, 40.15), (13.9, 52.6), (13.65, 52.85),
                  (12.8, 52.85), (12.8, 53), (0, 53), (0, BLOCK_TOP))
     yield "InletBase", "black", _place(foot, X*INLET_X)
-    ring = _turn((14.15, 53), (14.5, 53.35), (14.5, 64.15), (14.15, 64.5),
+    ring = _turn((14.65, 53), (15, 53.35), (15, 64.15), (14.65, 64.5),
                  (0, 64.5), (0, 53))
-    ring = _flute(ring, 24, 14.5, 0.68, 0.28, 53, 11.5)
+    ring = _flute(ring, 32, 15, 0.68, 0.28, 53, 11.5)
     yield "InletAdjustment", "satin", _place(ring, X*INLET_X)
 
-    # Recessed seat for the removable illuminator, with 16 mm of straight bore.
-    t = INLET_Z
-    r = INLET_D/2
-    barrel = _turn((13.5, 64.5), (13.5, 64.65), (13.9, 64.65), (14, 64.75),
-                   (14, t-0.22), (13.78, t), (r+0.35, t), (r, t-0.35),
-                   (r, t-16.35), (r-0.3, t-16.65), (r-0.3, t-19), (0, t-19), (0, 64.5))
-    barrel, screws = _locks(_place(barrel, X*INLET_X), "InletLock", "chrome",
-                            14, t-3, (-90, 30, 150), x=INLET_X, size=1.25, rise=0.28)
+    # The broad receiver and LED faces meet. Allow the entire collar and
+    # stem to enter without either bottoming out in the stepped recess.
+    t, outer = INLET_Z, INLET_R
+    r, c = INLET_D/2, COUNTERBORE_D/2
+    barrel = _turn((14.5, 64.5), (14.5, 64.65), (14.85, 64.65), (outer, 64.8),
+                   (outer, t-0.18), (outer-0.18, t), (c+0.25, t), (c, t-0.25),
+                   (c, t-7.25), (r+0.2, t-7.25), (r, t-7.45),
+                   (r, t-20.5), (r-0.3, t-20.8), (0, t-20.8), (0, 64.5))
+    barrel, screws = _locks(_place(barrel, X*INLET_X), "InletLock", "oxide",
+                            outer, t-3, (-150, -30, 90), x=INLET_X, size=1.25)
     yield "InletBarrel", "black", barrel
     yield from screws
 

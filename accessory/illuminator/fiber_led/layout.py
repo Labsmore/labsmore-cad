@@ -1,4 +1,4 @@
-"""Fiber LED source in mm. Z=0 is the step that seats on the receiver."""
+"""Fiber LED source in mm. Z=0 is the stem step. The mating face is at COLLAR_LENGTH."""
 import os
 from pathlib import Path
 

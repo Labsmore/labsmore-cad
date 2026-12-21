@@ -2,8 +2,7 @@
 
 Standalone exterior model based on seven reference photographs. The part
 number and D25947 marking are from the photographed barrel. The black
-inventory label and wear are omitted. This does not replace the 378-804-3
-envelope used in the LIP-VM2 assembly.
+inventory label and wear are omitted. The LIP-VM2 assembly uses this model for its 20× option.
 
 Run from the repository root with the FreeCAD 26.3 Flatpak and `xvfb-run`:
 

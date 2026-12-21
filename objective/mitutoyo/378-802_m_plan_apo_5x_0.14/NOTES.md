@@ -21,7 +21,6 @@ CPU preview. The native assembly, `step/`, `meshes/` and three PNG views in
 
 The mounting shoulder is Z = 0 mm and the specimen faces negative Z.
 The 61 mm shoulder-to-tip estimate uses the older 34 mm working-distance
-family as a reference, not the 36.5 mm WD `378-802-12` in the separate
-microscope model. Other assumptions: 32 mm shell, 34 mm fluted grip, 5 mm
+family as a reference. The LIP-VM2 assembly uses the same estimate. Other assumptions: 32 mm shell, 34 mm fluted grip, 5 mm
 M26 × 36 TPI mount, 1.6 mm projecting nose. Verify dimensions before use for
 fit or clearance. The glass, coatings and baffles model appearances only.

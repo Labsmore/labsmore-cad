@@ -34,6 +34,15 @@ fiber-led := accessory/illuminator/fiber_led
 hy-800b := camera/hayear/hy-800b
 fb0010 := microscope/fb0010
 MITUTOYO := mitutoyo-5x mitutoyo-10x mitutoyo-20x
+
+# Build missing or stale standalone objectives before embedding them in the CAD.
+define objective_dependency
+cad: $(OUT)/$($1)/$(notdir $($1)).FCStd
+$(OUT)/$($1)/$(notdir $($1)).FCStd: $(wildcard $($1)/*.py) objective/mitutoyo/m_plan_apo.py objective/objective_cad.py
+	$$(MAKE) $1
+endef
+$(foreach lens,$(MITUTOYO),$(eval $(call objective_dependency,$(lens))))
+
 OPTICS := $(MITUTOYO) lapsun-20x rms-m26 fiber-led hy-800b fb0010
 .PHONY: $(OPTICS) $(addsuffix -render,$(OPTICS))
 

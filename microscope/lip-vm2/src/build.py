@@ -16,8 +16,8 @@ sys.path.append(str(REPO / "camera/hayear/hy-800b"))
 import hy800b
 from interfaces import V, Z, clamp, table
 from hardware import install
-from machine import frame, carriage, bed
-from optics import LENSES, PARFOCAL, SHOULDER, adapter, microscope, lens_shapes
+from machine import frame, carriage, bed, FRONT_SEAT, Y_GUIDE_X
+from optics import LENSES, PARFOCAL, SHOULDER, adapter, microscope
 from sample_holder import SAMPLE, STAGE_MODELS, stage, holder, riser
 
 HOME = SAMPLE + PARFOCAL - SHOULDER
@@ -44,7 +44,7 @@ def controls(doc):
         setattr(c, name, index)
 
     choice("Tool", ["LIP-VM2 r5", "52 mm spindle holder r2"])
-    choice("Objective", ["5x", "10x", "20x"])
+    choice("Objective", [f"{mag}x" for mag, _, _ in LENSES])
     choice("MountRow", ["Upper 3 rows", "Lower 3 rows"])
     choice("TableSize", ["Photo 300 x 180", "Plate r1 350 x 250"])
     choice("StageVariant", ["BK60A-M6", "BK60A-22"])
@@ -58,8 +58,9 @@ def controls(doc):
     for key in ("TipAngle", "TiltAngle"):
         c.addProperty("App::PropertyAngle", key, "Platform", "Visualisation only; keep near zero")
         setattr(c, key, 0)
+    wd5, wd10, wd20 = (wd for _, _, wd in LENSES)
     for key, expression in (
-        ("WorkingDistance", "Objective == 0 ? 36.5 mm : (Objective == 1 ? 34 mm : 20 mm)"),
+        ("WorkingDistance", f"Objective == 0 ? {wd5} mm : (Objective == 1 ? {wd10} mm : {wd20} mm)"),
         ("FocusOffset", "(TravelZ + 24.75 - MountRow * 27 - TableSize * 4) * 1 mm"),
         ("TipToHolder", "WorkingDistance + FocusOffset")):
         c.addProperty("App::PropertyDistance", key, "Level stage at centre",
@@ -128,33 +129,59 @@ def check(doc):
     assert all(doc.getObject("Handwheel"+axis) for axis in "XYZ")
     assert all(doc.getObject("Limit"+side) for side in
                ("XLeft", "XRight", "YFront", "YRear", "ZTop", "ZBottom"))
-    assert "StopButton" in shapes
+    assert {"StopButton", "ClearCover", "HeatSink", "Coupling", "XNut", "ZNut"} <= shapes.keys()
+    assert doc.HandwheelY in doc.Frame.Group and doc.HandwheelY not in doc.DriveY.Group
+    assert len(shapes["MotorMount"].Solids) == 4
+    assert not {"ReleaseMarks", "IndexMark", "StopCollar"} & shapes.keys()
     light = [o.Name for o in doc.FiberLED.Group]
     assert light and set(light) <= shapes.keys()
     receiver = shapes["InletBarrel"]
     for name in light:
         assert shapes[name].common(receiver).Volume < 1e-6, name
-    assert min(shapes[name].distToShape(receiver)[0] for name in light) < 1e-5
+    cap = shapes["LEDFrontCap"]
+    seat = receiver.optimalBoundingBox(False).ZMax
+    assert abs(cap.optimalBoundingBox(False).ZMin - seat) < 1e-5
+    # A point or collar touching the inlet is insufficient. Check the contact annulus.
+    def seat_face(shape):
+        return max((f for f in shape.Faces if isinstance(f.Surface, Part.Plane)
+                    and abs(f.CenterOfMass.z - seat) < 1e-5), key=lambda f: f.Area)
+    contact = seat_face(cap).common(seat_face(receiver)).Area
+    assert contact > 450, contact
     features = [o for o in doc.Objects if o.TypeId == "Part::Feature"]
     for o in features:
         assert o.Shape.Solids and o.Shape.isValid() and o.Shape.Volume > 0, o.Name
     summary = [f"FreeCAD {'.'.join(App.Version()[:3])} • {len(features)} valid shape features",
                f"Default: {len(shapes)} visible features, {sum(len(s.Solids) for s in shapes.values())} solids"]
+    summary.append(f"Fiber LED flush on receiver: {contact:.2f} mm² face contact, no interference")
     shafts = shapes["XGuides"].Solids
     assert all(abs(s.BoundBox.ZLength - 10) < 1e-5 for s in shafts)
     assert abs(abs(shafts[0].BoundBox.Center.z - shafts[1].BoundBox.Center.z) - 69) < 1e-5
     assert abs(shapes["PhotoBed"].BoundBox.ZLength - 6) < 1e-5
+    front = shapes["EndPlate"]
+    assert 0 < FRONT_SEAT < 6
+    for x in Y_GUIDE_X:
+        assert front.isInside(V(x, -196+(6-FRONT_SEAT)/2, 26), 1e-6, False)
+        assert not front.isInside(V(x, -190-FRONT_SEAT/2, 26), 1e-6, False)
+    assert all(abs(s.BoundBox.YMin+190+FRONT_SEAT) < 1e-5 for s in shapes["YGuides"].Solids)
+    retainers = shapes["GuideBolts"].Solids
+    assert len(retainers) == 6 and sum(s.BoundBox.YMax > 196 for s in retainers) == 2
+    assert all(s.BoundBox.YMin > -190 for s in retainers)
+    assert len(shapes["EndScrews"].Solids) == 8
+    summary.append(f"Y guides: rear bolts only, estimated {FRONT_SEAT} mm blind front seats")
     flange = shapes["CameraFlange"].optimalBoundingBox().ZMax
     assert abs(shapes["CameraBase"].optimalBoundingBox().ZMin - flange) < 1e-5
     assert abs(shapes["HY800B"].BoundBox.ZMax - flange - hy800b.BACK) < 1e-5
-    assert "USB" in shapes and "Sensor" not in shapes
+    assert shapes["USB"].BoundBox.YMin > 0 and "Sensor" not in shapes
     assert shapes["CMount"].common(shapes["CameraBase"]).Volume < 1e-5
-    summary.append("HY-800B: seated on tube, C-mount helices clear; USB present, no sensor")
-    for idx, (mag, _, _, wd, _, _) in enumerate(LENSES):
+    summary.append("HY-800B: seated on tube, C-mount helices clear; USB on rear (+Y), no sensor")
+    for idx, (mag, model, wd) in enumerate(LENSES):
         c.Objective = idx
         ps = state(doc)
         assert sum(doc.getObject(f"Lens{m}").Visibility for m, *_ in LENSES) == 1
         assert doc.getObject(f"Lens{mag}").Visibility
+        assert all(f"Apo{mag}{key}" in ps for key in ("Grip", "Index", "Mount", "Serial", "Magnification"))
+        assert ps["BeamSplitter"].common(ps[f"Apo{mag}Mount"]).Volume < 1e-5
+        summary.append(f"{model}: detailed objective, M26 thread clear")
         tip = ps[f"Obj{mag}"].BoundBox.ZMin
         top = ps["HolderR1"].BoundBox.ZMax
         assert abs(top-SAMPLE) < 1e-5 and abs(tip-top-wd) < 1e-5, (tip, top, wd)
@@ -196,7 +223,7 @@ def check(doc):
         moved = state(doc)
         assert abs(moved["Obj5"].BoundBox.Center.x - (x-142.5)) < 1e-5
         assert abs(moved["PhotoBed"].BoundBox.Center.y - (90-y)) < 1e-5
-        assert abs(moved["Obj5"].BoundBox.ZMin - (SAMPLE+36.5+z+24.75)) < 1e-5
+        assert abs(moved["Obj5"].BoundBox.ZMin - (SAMPLE+LENSES[0][2]+z+24.75)) < 1e-5
         for switch, target in ((doc.LimitXRight, "BearingX"), (doc.LimitXLeft, "BearingX"),
                                (doc.LimitYRear, "YBearings"), (doc.LimitYFront, "YBearings"),
                                (doc.LimitZTop, "Receiver"), (doc.LimitZBottom, "Receiver")):
@@ -207,7 +234,7 @@ def check(doc):
                 summary.append(f"{switch.Name} actuator gap at modeled endpoint: {gap:.2f} mm")
     c.TravelX, c.TravelY, c.TravelZ = 142.5, 90, -24.75
     c.MountRow = 1
-    assert abs(state(doc)["Obj5"].BoundBox.ZMin - SAMPLE - 9.5) < 1e-5
+    assert abs(state(doc)["Obj5"].BoundBox.ZMin - SAMPLE - (LENSES[0][2] - 27)) < 1e-5
     c.MountRow = 0
     assert state(doc).keys() == shapes.keys()
     summary.append("Tool, bed, stage variant, row, LED, stage, tilt and XYZ switches passed")
@@ -217,7 +244,13 @@ def check(doc):
                  ("PhotoBed", "Riser"), ("Receiver", "ZGuides"), ("BearingX", "XGuides"),
                  ("StopBarrel", "Uprights"), ("Receiver", "EarBolts"), ("LipVM2", "EarBolts"),
                  ("ScopeScrews", "LipVM2"), ("ScopeScrews", "FB0010"),
-                 ("HolderScrews", "HolderR1")]:
+                 ("HolderScrews", "HolderR1"), ("ClearCover", "HeatSink"),
+                 ("ClearCover", "Sockets"), ("ClearCover", "CaseBolts"),
+                 ("ZCaps", "Coupling"), ("ZCaps", "ZGuides"), ("Coupling", "CouplingLock"),
+                 ("ZCaps", "BearingX"), ("ZCaps", "MotorMount"), ("BearingX", "XNut"),
+                 ("BearingX", "XRaces"), ("Receiver", "ZRaces"), ("Receiver", "ZNut"),
+                 ("Uprights", "BeamBolts"), ("Uprights", "CheekScrews"),
+                 ("EndPlate", "YGuides"), ("EndPlate001", "GuideBolts")]:
         volume = shapes[a].common(shapes[b]).Volume
         summary.append(f"{a} / {b} overlap: {volume:.6f} mm³")
         assert volume < 1e-5, summary[-1]
@@ -269,8 +302,10 @@ def export_models(doc, refs):
         source, _, destination = REFERENCES[name]
         export_part(shape, destination, Path(source).name)
     export_part(riser(), HOLDER_STEP, "CONCEPT_BK60A_bridge")
-    for mag, code, _, wd, front, _ in LENSES:
-        Part.makeCompound(lens_shapes(wd, front)).exportStep(str(SCOPE_STEP / f"MPlanApo_{mag}x_{code}.step"))
+    for mag, model, _ in LENSES:
+        code = model.split("_")[0]
+        solids = [o.Shape for o in doc.getObject(f"Lens{mag}").Group]
+        Part.makeCompound(solids).exportStep(str(SCOPE_STEP / f"MPlanApo_{mag}x_{code}.step"))
     report = []
     for index, mag in ((1, 10), (0, 5)):
         doc.Controls.Objective = index

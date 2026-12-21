@@ -2,8 +2,7 @@
 
 The five local photographs show **378-803-2**, serial **D 14759**, a narrow
 yellow band, a brass rear seat and a fine bright rim around the front glass.
-The OBJ-011 inventory label and wear are omitted. This is a separate exterior
-model, not a replacement for the LIP-VM2 assembly's 378-803-3 envelope.
+The OBJ-011 inventory label and wear are omitted. The LIP-VM2 assembly uses this model for its 10× option.
 
 From the repository root, with the FreeCAD 26.3 Flatpak and `xvfb-run`:
 

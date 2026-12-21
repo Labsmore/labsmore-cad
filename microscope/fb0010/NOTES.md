@@ -23,9 +23,10 @@ behind the openings are visual approximations, not an optical path.
   103.25. The taps are modeled as M4 × 0.7, 9 deep. The 46.5 square body,
   23.25 axis-to-mount offset and 157.75 camera shoulder height retain
   the provisional LIP-VM2 datums.
-- The light receiver sits at X = 55, Z = 89. The assumed 11.1 bore
-  accommodates the [fiber LED](../../accessory/illuminator/fiber_led/NOTES.md)
-  model's 11 mm stem. Verify both diameters on the hardware.
+- The light receiver sits at X = 55, Z = 89. The installed close-up
+  shows a narrow seam between the two Ø30 barrels. An estimated Ø14.1 × 7.25
+  counterbore accepts the collar of the [fiber LED](../../accessory/illuminator/fiber_led/NOTES.md).
+  Its Ø11 stem enters the Ø11.1 bore. Check the hidden diameters and depths on the hardware.
 - The tape and multiple views informed the housing contours, grip flutes,
   shoulder widths and hardware positions. Threads have simplified crests,
   roots and runouts. These are fit and visualization estimates, not

@@ -1,19 +1,21 @@
 """LIP-VM2 adapter and optical stack. Z=0 for each objective is its seating shoulder."""
-import Part
-from interfaces import X, Y, Z, V, box, cylinder, profile, join, cross_drills
-from machine import group, part, SEAT, AL, STEEL
+import FreeCAD as App
+from layout import OUTPUT
+from interfaces import X, Y, Z, box, cylinder, profile, join, cross_drills
+from machine import group, part, SEAT
 from fb0010 import model as scope
 from fiber_led import model as fiber_led
 from objective_cad import COLORS
 import hy800b
 
+CAMERA_CLOCKING = App.Rotation(Z, 180)  # USB toward +Y, the back of the machine.
 PARFOCAL = 95
 SHOULDER = 70 - 6.25 - 43  # assumed upper three rows; splitter beneath body
 
-# magnification, order number, NA, WD, approximate front diameter, band
-LENSES = [(5, "378-802-12", 0.14, 36.5, 28.2, "c94139"),
-          (10, "378-803-3", 0.28, 34, 24.7, "e6b929"),
-          (20, "378-804-3", 0.42, 20, 29.2, "4a996c")]
+# Magnification, photographed model directory, estimated working distance (mm).
+LENSES = [(5, "378-802_m_plan_apo_5x_0.14", 34),
+          (10, "378-803-2_m_plan_apo_10x_0.28", 33.5),
+          (20, "378-804-2_m_plan_apo_20x_0.42", 20)]
 
 
 def adapter():
@@ -37,44 +39,29 @@ def adapter():
     return s.cut(tuple(cuts)).removeSplitter()
 
 
-def ring(z, height, ro, ri, x=0):
-    return cylinder(x, 0, z, ro, height).cut(cylinder(x, 0, z-1, ri, height+2))
-
-
-def lens_shapes(wd, front):
-    """Clearance envelope; represent the hidden male thread by its root diameter."""
-    tip = wd - PARFOCAL
-    nose = front/2
-    body = join([cylinder(0, 0, tip, nose, 2),
-                 Part.makeCone(nose, 17, 6, V(0, 0, tip+2)),
-                 cylinder(0, 0, tip+8, 17, -tip-8)])
-    body = body.cut(cylinder(0, 0, tip-1, 9, 3))
-    body = body.cut(ring(-10, 2, 18, 16))
-    return [body, ring(-10, 2, 17, 16), ring(0, 5, 12.62, 10.5),
-            cylinder(0, 0, tip+1.4, 9, 0.6)]
-
-
-def barrel_print(mag, na):
-    """Conformal ink on the cylindrical land; no font required when opening."""
-    letters = []
-    for text, size, z in (("M Plan Apo", 2.8, -22), (f"{mag}×", 5, -31),
-                          (f"NA {na}", 2.3, -37)):
-        wires = Part.makeWireString(text, "/usr/share/fonts/dejavu/", "DejaVuSans.ttf", size)
-        line = Part.makeCompound([Part.makeFace(w, "Part::FaceMakerBullseye").extrude(Z*9)
-                                  for w in wires if w])
-        line.translate(V(-line.BoundBox.Center.x, z, 11))
-        line.rotate(V(), X, 90)
-        letters.extend(line.Solids)
-    return Part.makeCompound(letters).common(ring(-40, 24, 17.04, 17))
-
-
 def illuminator(parent):
     lamp = group(parent, "Illuminator", "Fiber LED illuminator", visible="Controls.ShowLED")
     source = group(lamp, "FiberLED", "Fiber LED • removable source",
-                   (scope.body.INLET_X, 0, scope.body.INLET_Z))
+                   (scope.body.INLET_X, 0, scope.body.INLET_Z - fiber_led.COLLAR_LENGTH))
+    # Clock the empty cable entry to the rear, as in the installed photograph.
+    source.Placement = App.Placement(source.Placement.Base, App.Rotation(Z, 120))
     for name, finish, shape in fiber_led.parts():
         part(source, "LED"+name, name, shape, COLORS[finish],
              "Photo-based fiber illuminator • dimensions estimated; cable omitted")
+
+
+def install_objective(lens, mag, model):
+    """Copy the standalone solids at their native seating plane. No external links."""
+    path = OUTPUT / "objective/mitutoyo" / model / (model + ".FCStd")
+    source = App.openDocument(str(path), True)
+    try:
+        for obj in source.Objects:
+            name = f"Obj{mag}" if obj.Name == "Nose" else f"Apo{mag}{obj.Name}"
+            part(lens, name, f"M Plan Apo {mag}× • {obj.Label}", obj.Shape.copy(),
+                 COLORS[obj.Finish], f"Mitutoyo • {model} • {obj.Name}")
+    finally:
+        App.closeDocument(source.Name)
+        App.setActiveDocument(lens.Document.Name)
 
 
 def microscope(parent):
@@ -85,20 +72,18 @@ def microscope(parent):
     g.setExpression("Placement.Base.z", f"{SHOULDER} mm - Controls.MountRow * 27 mm")
     head = group(g, "ScopeBody", "FB0010 • microscope and light inlet")
     for name, finish, shape in scope.parts():
+        if name == "CMount":
+            # Clock the round threaded spigot with the camera to preserve thread phase.
+            shape.Placement = App.Placement(App.Vector(), CAMERA_CLOCKING).multiply(shape.Placement)
         part(head, name, "FB0010 • "+name, shape, COLORS[finish],
              "Photo-based exterior • estimated dimensions, no internal optics")
     cam = group(g, "Camera", "HAYEAR HY-800B", (0, 0, scope.body.CAMERA_Z))
+    cam.Placement = App.Placement(cam.Placement.Base, CAMERA_CLOCKING)
     for name, finish, shape in hy800b.parts():
         part(cam, name, "HY-800B • "+name, shape, COLORS[finish],
              "Photo-based exterior • C-mount; side threads estimated")
     illuminator(g)
-    for j, (mag, code, na, wd, front, color) in enumerate(LENSES):
+    for j, (mag, model, wd) in enumerate(LENSES):
         lens = group(g, f"Lens{mag}", f"Mitutoyo M Plan Apo {mag}×  /  WD {wd} mm",
                      visible=f"Controls.Objective == {j}")
-        geo = lens_shapes(wd, front)
-        for label, shape, tint in zip(("Barrel", "Index ring", "M26 × 36 TPI", "Front glass"),
-                                      geo, [AL, color, STEEL, "366977"]):
-            part(lens, f"Obj{mag}", label, shape, tint,
-                 f"{code} • NA {na}, WD {wd} mm, 95 mm parfocal; contour simplified")
-        part(lens, f"Marking{mag}", f"M Plan Apo {mag}× • NA {na}", barrel_print(mag, na),
-             "17191c", "Illustrative identification print, 0.04 mm allowance")
+        install_objective(lens, mag, model)
